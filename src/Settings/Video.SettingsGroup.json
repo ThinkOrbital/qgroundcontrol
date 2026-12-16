@@ -57,6 +57,17 @@
             "keywords": "aspect ratio"
         },
         {
+            "name": "videoRotation",
+            "shortDesc": "Rotate the displayed video clockwise.",
+            "longDesc": "Rotates the video shown in the Fly view, picture-in-picture and pop-out window. Recorded video files are not rotated.",
+            "type": "uint32",
+            "enumStrings": "None,90 degrees,180 degrees,270 degrees",
+            "enumValues": "0,90,180,270",
+            "default": 0,
+            "label": "Rotation",
+            "keywords": "rotation,rotate,orientation"
+        },
+        {
             "name": "gridLines",
             "shortDesc": "Video Grid Lines",
             "longDesc": "Displays a grid overlaid over the video view.",
