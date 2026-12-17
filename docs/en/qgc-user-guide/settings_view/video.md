@@ -76,6 +76,10 @@ Connection settings vary by source type:
   it arrives. It applies to the video source set on this page, not to the streams a vehicle's camera announces, to
   a thermal stream or to a USB camera, and is hidden while a camera's stream plays. Changing between Auto and a
   ratio restarts the video stream.
+- **Rotation** — turns the video clockwise by 0° (default), 90°, 180° or 270°, for a camera mounted on its side or
+  upside down. Like **Aspect Ratio**, it applies to the video source set on this page, in the main view and in its
+  tile, and is hidden while a camera's stream plays: a vehicle's camera reports the rotation of the streams it
+  announces itself. Photos follow; recordings keep the stream as it arrives.
 - **Video Tiles** — how many other video sources are shown in [tiles](../fly_view/video.md#video-tiles) beside the main
   video: 0 to 4 (default: 3). 0 shows none. A video too narrow for that many shows as many as fit. Each tile takes a
   network connection and a video decoder, of which tablets have few, and its stream takes bandwidth on the vehicle's

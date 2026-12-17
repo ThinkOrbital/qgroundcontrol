@@ -1000,6 +1000,47 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     QCOMPARE(stream->videoSize(), QSize(64, 48));
 }
 
+void VideoManagerTest::_testConfiguredRotationTurnsVideo()
+{
+    VideoStreamController* const stream = _videoManager->primaryStream();
+    InlineQmlEngine engine;
+    const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(stream)}});
+    QVERIFY2(root, qPrintable(engine.error()));
+    auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
+    QVERIFY(output);
+    _primary->setVideoSize(QSize(64, 48));
+
+    // The configured stream turns at once, without a restart, and is shown at the turned size.
+    QSignalSpy rotationSpy(stream, &VideoStreamController::rotationChanged);
+    _facts->set(_videoSettings->videoRotation(), 90);
+    QCOMPARE(stream->rotation(), 90);
+    QCOMPARE(rotationSpy.count(), 1);
+    QCOMPARE(output->property("orientation").toInt(), 90);
+    QCOMPARE(stream->videoSize(), QSize(48, 64));
+    _settle();
+    QCOMPARE(_primary->restarts, 0);
+    // The thermal stream and the USB camera don't turn with it.
+    QCOMPARE(_videoManager->thermalStream()->rotation(), 0);
+    QCOMPARE(_videoManager->_cameraSource->rotation(), 0);
+
+    // The setting turns the stream further than a rotation its camera reports without announcing the stream.
+    const auto reported = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "", VIDEO_STREAM_ENCODING_H264, false, 180);
+    stream->setStreamInfo(reported.get());
+    QCOMPARE(stream->rotation(), 270);
+
+    // A stream the camera announces turns only as the camera reports.
+    const auto announced = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601", VIDEO_STREAM_ENCODING_H264, false, 180);
+    stream->setStreamInfo(announced.get());
+    QCOMPARE(stream->rotation(), 180);
+
+    stream->setStreamInfo(nullptr);
+    QCOMPARE(stream->rotation(), 90);
+    _facts->set(_videoSettings->videoRotation(), 0);
+    QCOMPARE(stream->rotation(), 0);
+    QCOMPARE(output->property("orientation").toInt(), 0);
+    QCOMPARE(stream->videoSize(), QSize(64, 48));
+}
+
 void VideoManagerTest::_testCameraTransformTurnsItsPicture()
 {
     QTemporaryDir tempDir;

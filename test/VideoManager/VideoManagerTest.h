@@ -33,6 +33,7 @@ private slots:
     void _testScreenshotFollowsForcedAspectRatio();
     void _testAdvertisedRotationTurnsVideo_data();
     void _testAdvertisedRotationTurnsVideo();
+    void _testConfiguredRotationTurnsVideo();
     void _testCameraTransformTurnsItsPicture();
     void _testSourceErrorsReachUser();
     void _testReceiverSetWhileOldOneGoes();

@@ -177,9 +177,10 @@ public:
 
     bool recording() const;
 
-    /// The clockwise rotation, in degrees, the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation), which
-    /// the outputs showing it add to the frames' own: 0, 90, 180 or 270, and 0 for any other angle or without a
-    /// camera's stream. The local camera's is the one setTransform() gave.
+    /// The clockwise rotation, in degrees, the outputs showing the stream add to the frames' own: 0, 90, 180 or 270. The
+    /// one the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation), 0 for any other angle or without a
+    /// camera's stream, plus VideoSettings::videoRotation for the manually configured stream. The local camera's is the
+    /// one setTransform() gave.
     int rotation() const { return _rotation; }
 
     /// Whether the outputs mirror the picture after turning it: the local camera's, as setTransform() said.
@@ -232,6 +233,7 @@ private:
     std::optional<VideoReceiver::Config> _resolvedConfig() const;
     VideoReceiver::DisplayConfig _resolvedDisplayConfig() const;
     void _updateForcedAspectRatio();
+    void _updateRotation();
     void _apply();
     void _onStreamInfoChanged();
     /// Takes the receiver's output away once no output is registered.

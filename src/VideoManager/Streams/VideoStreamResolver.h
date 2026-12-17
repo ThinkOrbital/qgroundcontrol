@@ -32,7 +32,7 @@ enum class Role : uint8_t
 };
 Q_ENUM_NS(Role)
 
-/// The video settings that resolve(), forcedAspectRatio() and displayConfig() read.
+/// The video settings that resolve(), forcedAspectRatio(), rotation() and displayConfig() read.
 struct Settings
 {
     QString videoSource;
@@ -48,6 +48,8 @@ struct Settings
     QByteArray conversionElement;
     /// Width over height the configured source is stretched to; 0 for the video's own.
     double forcedAspectRatio = 0;
+    /// Clockwise degrees the configured source is turned by: 0, 90, 180 or 270.
+    int rotation = 0;
     bool forceCpuVideoPath = false;
     VideoDecoderOption forceVideoDecoder = VideoDecoderOption::Default;
 };
@@ -62,6 +64,10 @@ std::optional<VideoReceiver::Config> resolve(const Settings& settings, const QGC
 /// Width over height the picture of the source of @p role is stretched to; 0 for the video's own. Only the manually
 /// configured stream has one: a camera says what its streams are.
 double forcedAspectRatio(const Settings& settings, const QGCVideoStreamInfo* streamInfo, Role role);
+
+/// Clockwise degrees the picture of the source of @p role is turned by, on top of the rotation its camera reports. As
+/// for forcedAspectRatio(), only the manually configured stream has one.
+int rotation(const Settings& settings, const QGCVideoStreamInfo* streamInfo, Role role);
 
 /// The display sink settings of the source of @p role: GPU zero-copy unless the CPU path or a software decoder is
 /// forced, and no scaling to square pixels for a picture that is stretched to a forced ratio anyway.

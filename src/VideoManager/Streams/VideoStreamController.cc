@@ -59,6 +59,8 @@ VideoStreamController::VideoStreamController(Role role, VideoSettings* videoSett
         // The sink of a stretched picture is built without the scaling to square pixels.
         scheduleApply();
     });
+    (void) connect(_videoSettings->videoRotation(), &Fact::rawValueChanged, this, &VideoStreamController::_updateRotation);
+    _updateRotation();
     _idleTimer.setSingleShot(true);
     _idleTimer.setInterval(kIdleGrace);
     (void) connect(&_idleTimer, &QTimer::timeout, this, &VideoStreamController::_onIdleTimeout);
@@ -78,6 +80,7 @@ void VideoStreamController::setRole(Role role)
     _role = role;
     emit roleChanged();
     _updateForcedAspectRatio();
+    _updateRotation();
     scheduleApply();
 }
 
@@ -230,12 +233,7 @@ void VideoStreamController::setStreamInfo(QGCVideoStreamInfo* streamInfo)
 void VideoStreamController::_onStreamInfoChanged()
 {
     emit streamInfoChanged();
-    if (const int rotation = shownRotation(_streamInfo); rotation != _rotation) {
-        qCDebug(VideoStreamControllerLog) << name() << "rotation" << rotation;
-        _rotation = rotation;
-        emit rotationChanged();
-        emit videoSizeChanged();
-    }
+    _updateRotation();
     emit aspectRatioChanged();
     _updateForcedAspectRatio();
     scheduleApply();
@@ -287,6 +285,22 @@ std::optional<VideoReceiver::Config> VideoStreamController::_resolvedConfig() co
 VideoReceiver::DisplayConfig VideoStreamController::_resolvedDisplayConfig() const
 {
     return VideoStreamResolver::displayConfig(VideoStreamResolver::snapshot(_videoSettings), _streamInfo, _role);
+}
+
+void VideoStreamController::_updateRotation()
+{
+    // The local camera's rotation is the one setTransform() gave.
+    if (_role == Role::Camera) {
+        return;
+    }
+    const int configured = VideoStreamResolver::rotation(VideoStreamResolver::snapshot(_videoSettings), _streamInfo, _role);
+    if (const int rotation = (shownRotation(_streamInfo) + configured) % 360; rotation != _rotation) {
+        qCDebug(VideoStreamControllerLog) << name() << "rotation" << rotation;
+        _rotation = rotation;
+        emit rotationChanged();
+        emit videoSizeChanged();
+        emit aspectRatioChanged();
+    }
 }
 
 void VideoStreamController::_updateForcedAspectRatio()

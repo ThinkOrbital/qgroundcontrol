@@ -192,7 +192,7 @@ void VideoManager::_connectSettings()
     // Connected before the reactions, which then find both settings as they are to be.
     (void) connect(_videoSettings->uvcTileCamera(), &Fact::rawValueChanged, this, [this] { _videoSettings->uvcTileCameraAsMainPicture()->setRawValue(false); });
 
-    // How a change to a video setting reaches the sources. Not listed: forcedAspectRatio, which each
+    // How a change to a video setting reaches the sources. Not listed: forcedAspectRatio and videoRotation, which each
     // VideoStreamController follows itself; videoFit and gridLines, read by QML; showTelemetryOverlay, read by
     // VideoTelemetryOverlay; recordingFormat, uvcRecordingCodec and uvcRecordingQuality, read when a recording starts;
     // enableStorageLimit and maxVideoSize, read when one starts and each minute while it runs; uvcCameraFormat,

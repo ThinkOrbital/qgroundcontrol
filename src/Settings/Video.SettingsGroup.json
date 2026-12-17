@@ -50,6 +50,17 @@
             "keywords": "aspect ratio,squeezed,stretched,anamorphic,16:9,4:3"
         },
         {
+            "name": "videoRotation",
+            "shortDesc": "Rotates the video clockwise, for a camera mounted on its side or upside down.",
+            "longDesc": "Rotates the video clockwise on screen and in screenshots, for a camera mounted on its side or upside down. It applies to the video source set here, not to streams a vehicle's camera announces nor to USB cameras. Recordings keep the stream's own orientation.",
+            "type": "uint32",
+            "enumStrings": "0°,90°,180°,270°",
+            "enumValues": "0,90,180,270",
+            "default": 0,
+            "label": "Rotation",
+            "keywords": "rotate,rotation,orientation,upside down"
+        },
+        {
             "name": "gridLines",
             "shortDesc": "Draws a grid over the video.",
             "longDesc": "Displays a grid overlaid over the video view.",

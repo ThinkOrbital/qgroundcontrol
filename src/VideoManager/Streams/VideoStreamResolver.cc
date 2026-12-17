@@ -123,6 +123,7 @@ VideoStreamResolver::Settings VideoStreamResolver::snapshot(VideoSettings* video
     settings.autoReconnect = videoSettings->rtspAutoReconnect()->rawValue().toBool();
     settings.conversionElement = videoSettings->videoConversionElement()->rawValue().toString().toUtf8();
     settings.forcedAspectRatio = VideoSettings::aspectRatioOf(videoSettings->forcedAspectRatio()->rawValue().toInt());
+    settings.rotation = videoSettings->videoRotation()->rawValue().toInt();
     settings.forceCpuVideoPath = videoSettings->forceCpuVideoPath()->rawValue().toBool();
     settings.forceVideoDecoder = videoDecoderOptionFromSetting(videoSettings->forceVideoDecoder()->rawValue().toInt());
     return settings;
@@ -131,6 +132,11 @@ VideoStreamResolver::Settings VideoStreamResolver::snapshot(VideoSettings* video
 double VideoStreamResolver::forcedAspectRatio(const Settings& settings, const QGCVideoStreamInfo* streamInfo, Role role)
 {
     return ((role == Role::Primary) && !isAutoStream(streamInfo)) ? settings.forcedAspectRatio : 0.0;
+}
+
+int VideoStreamResolver::rotation(const Settings& settings, const QGCVideoStreamInfo* streamInfo, Role role)
+{
+    return ((role == Role::Primary) && !isAutoStream(streamInfo)) ? settings.rotation : 0;
 }
 
 VideoReceiver::DisplayConfig VideoStreamResolver::displayConfig(const Settings& settings, const QGCVideoStreamInfo* streamInfo, Role role)
