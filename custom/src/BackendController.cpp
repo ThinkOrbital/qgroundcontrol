@@ -121,7 +121,14 @@ void BackendController::_mavlinkMessageReceived(LinkInterface* link, mavlink_mes
             case MAVLINK_MSG_ID_HEARTBEAT: {
                 if(message.compid == SYSID_EMITTER_COMP || message.compid == SYSID_DETECTOR_COMP)
                 {
-                    this->subscribed_map_[message.sysid] = true;
+                    if(this->subscribed_map_[message.sysid] == false) {
+                        qDebug() << "Re-established connnection";
+                        this->subscribed_map_[message.sysid] = true;
+                        if(this->subscribed_map_[SYSID_DETECTOR] && this->subscribed_map_[SYSID_EMITTER]){
+                            this->setCalibrateButtonEn(true);
+                            this->setTubeSeasButtonEn(true);
+                        }
+                    }
                     this->heartbeat_last_seen_ms_[message.sysid] = QDateTime::currentMSecsSinceEpoch();
                 } 
                 break;
@@ -230,7 +237,6 @@ void BackendController::_mavlinkMessageReceived(LinkInterface* link, mavlink_mes
                 mavlink_msg_msg_ack_decode(&message, &msg_ack);
                 
                 AckType type = static_cast<AckType> (msg_ack.ack_type);
-                // uint8_t src_id = msg_ack.src_id;
 
                 if(this->msg_ack_map_[message.sysid] != type)
                 {
@@ -252,8 +258,8 @@ void BackendController::_mavlinkMessageReceived(LinkInterface* link, mavlink_mes
                             (this->msg_ack_map_[SYSID_EMITTER] == AckType::ack_target) && (this->msg_ack_map_[SYSID_DETECTOR] == AckType::ack_target);
 
                         cal_ack = this->singleUAV_ ?
-                            (this->msg_ack_map_[SYSID_EMITTER] == AckType::ack_scan) || (this->msg_ack_map_[SYSID_DETECTOR] == AckType::ack_scan):
-                            (this->msg_ack_map_[SYSID_EMITTER] == AckType::ack_scan) && (this->msg_ack_map_[SYSID_DETECTOR] == AckType::ack_scan);
+                            (this->msg_ack_map_[SYSID_EMITTER] == AckType::ack_scan_cal) || (this->msg_ack_map_[SYSID_DETECTOR] == AckType::ack_scan_cal):
+                            (this->msg_ack_map_[SYSID_EMITTER] == AckType::ack_scan_cal) && (this->msg_ack_map_[SYSID_DETECTOR] == AckType::ack_scan_cal);
 
                         if(targ_ack)
                         {
@@ -317,8 +323,8 @@ void BackendController::processTelemetryUpdates()
     {
         bool rec_scan_ack = false;
         rec_scan_ack = this->singleUAV_ ? 
-                this->msg_ack_map_[SYSID_DETECTOR] == AckType::ack_scan || this->msg_ack_map_[SYSID_EMITTER] == AckType::ack_scan: 
-                this->msg_ack_map_[SYSID_DETECTOR] == AckType::ack_scan && this->msg_ack_map_[SYSID_EMITTER] == AckType::ack_scan;
+                isValidScanAck(this->msg_ack_map_[SYSID_DETECTOR]) || isValidScanAck(this->msg_ack_map_[SYSID_EMITTER]) : 
+                isValidScanAck(this->msg_ack_map_[SYSID_DETECTOR]) && isValidScanAck(this->msg_ack_map_[SYSID_EMITTER]);
 
         if(rec_scan_ack)
         {
@@ -326,8 +332,7 @@ void BackendController::processTelemetryUpdates()
             this->sent_scan_msg_ = false;
             this->uav_state_updated_.store(true);
         }
-        else /*if((this->msg_ack_map_[SYSID_DETECTOR] != AckType::ack_scan) 
-            || (this->msg_ack_map_[SYSID_EMITTER] != AckType::ack_scan)) */
+        else
         {
             auto current_time = std::chrono::steady_clock::now();
             auto elapsed_time = current_time - this->scan_msg_time_;
@@ -379,19 +384,19 @@ void BackendController::processTelemetryUpdates()
         bool rec_start_ack = false;
 
         rec_start_ack = this->singleUAV_ ?
-            is_one_of(this->msg_ack_map_[SYSID_DETECTOR], AckType::ack_start_start, AckType::ack_start_resume, AckType::ack_start_end) || is_one_of(this->msg_ack_map_[SYSID_EMITTER], AckType::ack_start_start, AckType::ack_start_resume, AckType::ack_start_end):
-            is_one_of(this->msg_ack_map_[SYSID_DETECTOR], AckType::ack_start_start, AckType::ack_start_resume, AckType::ack_start_end) && is_one_of(this->msg_ack_map_[SYSID_EMITTER], AckType::ack_start_start, AckType::ack_start_resume, AckType::ack_start_end);
+            isValidStartAck(this->msg_ack_map_[SYSID_DETECTOR]) || isValidStartAck(this->msg_ack_map_[SYSID_EMITTER]):
+            isValidStartAck(this->msg_ack_map_[SYSID_DETECTOR]) && isValidStartAck(this->msg_ack_map_[SYSID_EMITTER]);
 
         if(rec_start_ack)
         {
-            qDebug() << "Both UAV's received start message";
+            qDebug() << "UAV(s) received start message";
             this->sent_start_msg_ = false;
             this->uav_state_updated_.store(true);
         }
         else
         {
             auto current_time = std::chrono::steady_clock::now();
-            auto elapsed_time = current_time - this->targ_msg_time_; 
+            auto elapsed_time = current_time - this->start_msg_time_; 
             if(elapsed_time >= std::chrono::seconds(1))
             {   
                 //resend start message
@@ -427,6 +432,13 @@ void BackendController::processTelemetryUpdates()
                     this->calMsgSent_ = false;
                     flightStatus += "Vehicle Disconnected. ";
                 }
+                this->targMsgSent_ = false;
+                this->calMsgSent_ = false;
+                this->setStartMissionButtonEn(false);
+                this->setSendGoalButtonEn(false);
+                this->setCalibrateButtonEn(false);
+                this->setTubeSeasButtonEn(false);
+                flightStatus += "Emitter Companion Disconnected. ";
             }
             else
             {
@@ -444,6 +456,13 @@ void BackendController::processTelemetryUpdates()
                     flightStatus += "Detector Companion Disconnected.";
                 }
 
+                this->targMsgSent_ = false;
+                this->calMsgSent_ = false;
+                this->setStartMissionButtonEn(false);
+                this->setSendGoalButtonEn(false);
+                this->setCalibrateButtonEn(false);
+                this->setTubeSeasButtonEn(false);
+                flightStatus += "Detector Companion Disconnected.";
             }
             setFlightStatus(flightStatus);
         }
@@ -520,6 +539,7 @@ void BackendController::processTelemetryUpdates()
 
                             if(!calMsgSent_)
                             {
+                                this->setStartMissionButtonEn(false);
                                 str_flight_status += "Waiting for user to calibrate detector. ";
                                 this->setStartMissionButtonEn(false);
                             }
@@ -534,7 +554,7 @@ void BackendController::processTelemetryUpdates()
                             this->setStopScanButtonEn(false);
                             this->setEndMissionButtonEn(false);
                             this->setResumeMissionButtonEn(false);
-                            
+                            this->setTubeSeasButtonEn(true);
                         }
                     } 
                     break;
@@ -857,19 +877,19 @@ void BackendController::setCenterCoordinate(const QGeoCoordinate &coord)
         {
             double length_m = startCoordinate().distanceTo(endCoordinate())/2;
             
-            QGeoCoordinate newStart;
-            QGeoCoordinate newEnd;
-
-            if(swap_uavs_){
-                newStart = centerCoordinate().atDistanceAndAzimuth(length_m, bearing_ - 90);
-                newEnd = centerCoordinate().atDistanceAndAzimuth(length_m, bearing_ + 90);
-            } else {
-                newStart = centerCoordinate().atDistanceAndAzimuth(length_m, bearing_ + 90);
-                newEnd = centerCoordinate().atDistanceAndAzimuth(length_m, bearing_ - 90);
+            QGeoCoordinate oldStart = startCoordinate();
+            QGeoCoordinate oldEnd = endCoordinate();
+            double oldAxis = oldStart.azimuthTo(oldEnd);
+            
+            double axis = bearing_ + 90.0;
+            if(std::fabs(angleDelta360(axis, oldAxis)) > 90.0) {
+                axis += 180.0;
             }
 
-            setStartCoordinate(newStart);
+            QGeoCoordinate newStart = centerCoordinate().atDistanceAndAzimuth(length_m, axis + 180.0);
+            QGeoCoordinate newEnd   = centerCoordinate().atDistanceAndAzimuth(length_m, axis);
 
+            setStartCoordinate(newStart);
             emit startCoordinateChanged();
             setEndCoordinate(newEnd);
             emit endCoordinateChanged();
@@ -933,16 +953,17 @@ void BackendController::setBearing(const double bearing)
         {
             double length_m = startCoordinate().distanceTo(endCoordinate())/2;
             
-            QGeoCoordinate newStart;
-            QGeoCoordinate newEnd;
-
-            if(bearing_ > 180){
-                newStart = centerCoordinate().atDistanceAndAzimuth(length_m, bearing - 90);
-                newEnd = centerCoordinate().atDistanceAndAzimuth(length_m, bearing + 90);
-            } else {
-                newStart = centerCoordinate().atDistanceAndAzimuth(length_m, bearing + 90);
-                newEnd = centerCoordinate().atDistanceAndAzimuth(length_m, bearing - 90);
+            QGeoCoordinate oldStart = startCoordinate();
+            QGeoCoordinate oldEnd = endCoordinate();
+            double oldAxis = oldStart.azimuthTo(oldEnd);
+            
+            double axis = bearing_ + 90.0;
+            if(std::fabs(angleDelta360(axis, oldAxis)) > 90.0) {
+                axis += 180.0;
             }
+
+            QGeoCoordinate newStart = centerCoordinate().atDistanceAndAzimuth(length_m, axis + 180.0);
+            QGeoCoordinate newEnd   = centerCoordinate().atDistanceAndAzimuth(length_m, axis);
 
             setStartCoordinate(newStart);
             emit startCoordinateChanged();
@@ -1022,15 +1043,6 @@ void BackendController::setResumeMissionButtonEn(const bool enabled)
     }
 }
 
-void BackendController::setCalibrateButtonEn(const bool enabled)
-{
-    if(this->isCalibrateButtonEn_ != enabled)
-    {
-        this->isCalibrateButtonEn_ = enabled;
-        emit calibrateButtonChanged();
-    }
-}
-
 void BackendController::setStartScanButtonEn(const bool enabled)
 {
     if(this->isStartScanButtonEn_ != enabled)
@@ -1064,6 +1076,20 @@ void BackendController::setEndMissionButtonEn(const bool enabled)
     {
         this->isEndMissionButtonEn_ = enabled;
         emit endMissionButtonChanged();
+    }
+}
+
+void BackendController::setCalibrateButtonEn(const bool enabled) {
+    if(this->isCalibrateButtonEn_ != enabled) {
+        this->isCalibrateButtonEn_ = enabled;
+        emit calibrateButtonChanged();
+    }
+}
+
+void BackendController::setTubeSeasButtonEn(const bool enabled){
+    if(this->isTubeSeasButtonEn_ != enabled) {
+        this->isTubeSeasButtonEn_ = enabled;
+        emit tubeSeasButtonChanged();
     }
 }
 
@@ -1153,7 +1179,6 @@ void BackendController::sendStartScan(StartScan state)
     mavlink_start_scan_t msg = {};
     msg.start_scan = static_cast<uint8_t>(state);
     msg.em_test_duration_ms = this->emitterTestDurationMs();
-    msg.em_telemetry_cadence_ms = this->emitterTelemetryCadenceMs();
     msg.em_xray_exposure_ms = this->emitterXrayExposureMs();
     msg.em_xray_voltage_kV = this->emitterXrayVoltageKv();
     msg.em_xray_current_uA = this->emitterXrayCurrentUa();
@@ -1236,6 +1261,16 @@ void BackendController::send_ack(AckType type, uint8_t src_id)
 
         break; //send only one message out as it's going to both mavlink-routers on port 50882
     }
+}
+
+bool BackendController::isValidScanAck(AckType ack_type){
+    return static_cast<uint8_t>(ack_type) >= static_cast<uint8_t>(AckType::scan_start) &&
+            static_cast<uint8_t>(ack_type) <= static_cast<uint8_t>(AckType::scan_end);
+}
+
+bool BackendController::isValidStartAck(AckType ack_type){
+    return static_cast<uint8_t>(ack_type) >= static_cast<uint8_t>(AckType::start_mission_start) &&
+            static_cast<uint8_t>(ack_type) <= static_cast<uint8_t>(AckType::start_mission_end);
 }
 
 void BackendController::startMission()
@@ -1345,6 +1380,8 @@ void BackendController::setXrayWindow(const uint16_t xrayWindow)
     if(this->det_xray_window_ms_ != xrayWindow)
     {
         this->det_xray_window_ms_ = xrayWindow;
+        calMsgSent_ = false;
+        this->uav_state_updated_.store(true);
         emit xrayWindowChanged();
     }
 }
