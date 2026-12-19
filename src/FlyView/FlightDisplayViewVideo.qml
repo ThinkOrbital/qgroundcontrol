@@ -12,11 +12,15 @@ Item {
 
     property bool useSmallFont: true
 
-    property double _ar:                (cameraLoader.visible && cameraLoader.status === Loader.Ready)
+    // User-selected clockwise display rotation (0/90/180/270), applied to the main stream only.
+    property int    _userRotation:      _showStreamLoader ? QGroundControl.settingsManager.videoSettings.videoRotation.rawValue : 0
+    property bool   _rotationSwapsAR:   _userRotation === 90 || _userRotation === 270
+    property double _sourceAr:          (cameraLoader.visible && cameraLoader.status === Loader.Ready)
                                             ? cameraLoader.item.implicitWidth / cameraLoader.item.implicitHeight
                                             : QGroundControl.videoManager.gstreamerEnabled
                                                 ? QGroundControl.videoManager.videoSize.width / QGroundControl.videoManager.videoSize.height
                                                 : QGroundControl.videoManager.aspectRatio
+    property double _ar:                (_rotationSwapsAR && _sourceAr !== 0) ? 1 / _sourceAr : _sourceAr
     property bool   _showGrid:          QGroundControl.settingsManager.videoSettings.gridLines.rawValue
     property var    _dynamicCameras:    globals.activeVehicle ? globals.activeVehicle.cameraManager : null
     property bool   _connected:         globals.activeVehicle ? !globals.activeVehicle.communicationLost : false
@@ -114,6 +118,7 @@ Item {
         Component {
             id: videoOutputComponent
             FlightDisplayViewVideoOutput {
+                orientation: root._userRotation
             }
         }
         //-- UVC Video (USB Camera or Video Device)
